@@ -1,6 +1,6 @@
 // Lets the app open without internet. With internet, it always tries the newest version first.
-const CACHE = 'fitplan-2';
-const FILES = ['./', 'index.html', 'style.css', 'plan.js', 'pics.js', 'app.js', 'manifest.webmanifest', 'fonts/barlow-condensed-700.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'fitplan-3';
+const FILES = ['./', 'index.html', 'style.css', 'plan.js', 'pics.js', 'graph.js', 'app.js', 'manifest.webmanifest', 'fonts/barlow-condensed-700.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fitplan-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

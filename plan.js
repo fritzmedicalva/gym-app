@@ -157,6 +157,18 @@
     });
   }
 
-  const api = { EXERCISES, GOALS, buildPlan, suits };
+  // Estimated calories for the sets done so far of one exercise.
+  // Effort levels (METs) are based on the Compendium of Physical Activities. For strength work they
+  // describe the whole session, so rest between sets counts as time. Calories = effort x body weight in kg x hours.
+  const EFFORT = { squat: 5, lunge: 5, hinge: 5, core: 2.8 };
+  const GROUP = Object.fromEntries(EXERCISES.map(x => [x.id, x.group]));
+  function calories(i, kg) {
+    const done = Math.min(Math.max(Number(i.done) || 0, 0), i.sets);
+    const effort = i.id === 'warm-up' ? 3 : i.id === 'cardio' ? 4.3 : EFFORT[GROUP[i.id]] || 3.5;
+    const seconds = i.kind === 'time' ? Number(i.seconds) || 0 : (i.perSide ? 80 : 45) + (Number(i.rest) || 0);
+    return Math.round(effort * (Number(kg) || 0) * done * seconds / 3600);
+  }
+
+  const api = { EXERCISES, GOALS, buildPlan, suits, calories };
   if (typeof module !== 'undefined') module.exports = api; else root.FitPlan = api;
 })(this);

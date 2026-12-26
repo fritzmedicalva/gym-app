@@ -45,6 +45,12 @@
   const convert = (w, a, b) => a === b ? w : Math.round((a === 'kg' ? w * LB : w / LB) * 2) / 2;
   const pct = x => { const t = x.items.reduce((n, i) => n + i.sets, 0); return Math.floor(x.items.reduce((n, i) => n + (i.done || 0), 0) / t * 100); };
 
+  // Each workout remembers the body weight it was done at, so changing it later doesn't change old estimates.
+  const burnedOne = (x, i) => FitPlan.calories(i, Number(x.kg) || S.profile.kg);
+  const burned = x => x.items.reduce((n, i) => n + burnedOne(x, i), 0);
+  const cal = n => `about ${n.toLocaleString('en')} ${n === 1 ? 'calorie' : 'calories'}`;
+  const burnedSince = day => S.log.filter(l => l.on >= day).reduce((n, l) => n + burned(l), 0);
+
   // The next scheduled day that has not been finished yet.
   function next() {
     const t = new Date(), done = new Set(S.log.map(l => l.date));
@@ -147,6 +153,7 @@
       if (bad >= 0) return go('setup/' + (bad + 1));
       if (S.active) finish(true);
       const { name, dob, units, cm, kg, goal, level, days, minutes, equipment, protect } = d;
+      if (S.profile) S.log.forEach(l => { l.kg = Number(l.kg) || S.profile.kg; });
       S.profile = { name, dob, units, cm, kg };
       S.answers = { goal, level, days, minutes, equipment, protect };
       S.plan = FitPlan.buildPlan(S.answers);
@@ -158,17 +165,19 @@
   function today() {
     const a = S.active;
     if (a) {
-      app.innerHTML = `<header class="hero"><div class="in"><p>Workout in progress</p><h1>${esc(a.name)}</h1>${bell(pct(a))}<p>${pct(a)}% complete</p><div class="row"><button class="main" id="go">Continue workout</button></div></div></header><div class="in"><h2>Exercises</h2>${listHtml(a.items)}</div>`;
+      app.innerHTML = `<header class="hero"><div class="in"><p>Workout in progress</p><h1>${esc(a.name)}</h1>${bell(pct(a))}<p>${pct(a)}% complete, ${cal(burned(a))} burned</p><div class="row"><button class="main" id="go">Continue workout</button></div></div></header><div class="in"><h2>Exercises</h2>${listHtml(a.items)}</div>`;
       $('#go').onclick = () => go('workout'); return;
     }
-    const n = next(), first = S.profile.name.split(' ')[0];
+    const n = next();
+    const full = n.day.items.reduce((c, i) => c + FitPlan.calories({ ...i, done: i.sets }, S.profile.kg), 0), so = burnedSince(ymd(new Date()));
+    const first = S.profile.name.split(' ')[0];
     app.innerHTML = `<header class="hero"><div class="in"><p>Hi ${esc(first)}, your next workout is</p><h1>${when(n.away, n.date)}</h1>${bell(0)}
-      <p>${esc(n.day.name)}, about ${n.day.minutes} minutes</p><div class="row"><button class="main" id="go">${n.away ? 'Do it today instead' : 'Start workout'}</button></div></div></header>
+      <p>${esc(n.day.name)}, about ${n.day.minutes} minutes and ${full.toLocaleString('en')} calories</p>${so ? `<p><b>Already burned today: ${cal(so)}</b></p>` : ''}<div class="row"><button class="main" id="go">${n.away ? 'Do it today instead' : 'Start workout'}</button></div></div></header>
       <div class="in"><h2>Exercises</h2>${listHtml(n.day.items)}</div>`;
     $('#go').onclick = () => {
       const last = {};
       S.log.forEach(l => l.items.forEach(i => { if (i.weight) last[i.id] = convert(i.weight, i.unit, unit()); }));
-      S.active = { date: n.date, on: ymd(new Date()), name: n.day.name,
+      S.active = { date: n.date, on: ymd(new Date()), kg: S.profile.kg, name: n.day.name,
         items: n.day.items.map(i => Object.assign({}, i, { done: 0, weight: last[i.id] || '', last: last[i.id] || '', unit: unit() })) };
       save(); go('workout');
     };
@@ -178,8 +187,8 @@
   function workout() {
     const a = S.active;
     if (!a) return go('today');
-    app.innerHTML = `<header class="hero"><div class="in"><h1>${esc(a.name)}</h1>${bell(pct(a))}<div class="pct" role="status"><span class="num" id="pct"></span><span>of today's workout done</span></div></div></header>
-      <div class="in">${a.items.map((i, x) => `<section class="ex" data-x="${x}"><div class="head-row">${FitPics.pic(i)}<div><div class="top"><h3>${esc(i.name)}</h3><span class="tick"></span></div><p>${doseHtml(i)}${i.rest ? `, rest ${i.rest} seconds` : ''}</p></div></div>
+    app.innerHTML = `<header class="hero"><div class="in"><h1>${esc(a.name)}</h1>${bell(pct(a))}<div class="pct" role="status"><span class="num" id="pct"></span><span>of today's workout done<br><b id="cal"></b></span></div></div></header>
+      <div class="in">${a.items.map((i, x) => `<section class="ex" data-x="${x}"><div class="head-row">${FitPics.pic(i)}<div><div class="top"><h3>${esc(i.name)}</h3><span class="tick"></span></div><p>${doseHtml(i)}${i.rest ? `, rest ${i.rest} seconds` : ''}</p><p class="burn small"></p></div></div>
         <details><summary>How to do it</summary><p>${esc(i.how)}</p></details>
         ${i.weighted ? `<label class="kg"><input type="number" inputmode="decimal" min="0" max="999" step="0.5" id="w${x}" value="${esc(i.weight)}"> ${esc(i.unit)}${i.last ? `<span class="soft small">Last time: ${esc(i.last)} ${esc(i.unit)}</span>` : '<span class="soft small">Weight you used</span>'}</label>` : ''}
         ${i.kind === 'time' ? '' : `<div class="sets">${Array.from({ length: i.sets }, (_, s) => `<button data-set="${s + 1}">Set ${s + 1}</button>`).join('')}</div>`}
@@ -187,10 +196,11 @@
         <p class="soft small" style="margin-top:20px">Tap a set when you finish it and your rest timer starts by itself. Stop if anything hurts.</p>
         <button class="main wide" id="end">Finish workout</button></div>`;
     const paint = () => {
-      const p = pct(a); $('#pct').textContent = p + '%'; $('.bell .fill').setAttribute('width', p * 3.2); $('.bell .fill').style.width = p * 3.2 + 'px';
+      const p = pct(a); $('#pct').textContent = p + '%'; $('#cal').textContent = `${cal(burned(a))} burned`; $('.bell .fill').setAttribute('width', p * 3.2); $('.bell .fill').style.width = p * 3.2 + 'px';
       app.querySelectorAll('.ex').forEach((el, x) => {
         const i = a.items[x], full = i.done >= i.sets;
         el.classList.toggle('done', full); el.querySelector('.tick').textContent = full ? 'Done' : '';
+        el.querySelector('.burn').textContent = i.done ? `${cal(burnedOne(a, i))} burned` : '';
         el.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', i.done >= +b.dataset.set));
         const b = el.querySelector('[data-all]'); b.textContent = full ? 'Undo complete' : 'Complete'; b.className = full ? '' : 'main';
       });
@@ -214,7 +224,7 @@
     $('#end').onclick = () => {
       const p = pct(a);
       if (p < 100 && !confirm(`You are at ${p}%. Finish now and save it?`)) return;
-      finish(); go('records'); toast(`Saved. You completed ${p}% today.`);
+      finish(); go('records'); toast(`Saved. You completed ${p}% and burned ${cal(burned(a))}.`);
     };
     paint(); awake();
   }
@@ -293,10 +303,79 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     toast('Saved to your Downloads folder.');
   }
+
+  // ---------- Graph ----------
+  let shown = 'calories', span = 'workouts', redraw = null;
+  // Everything that can be shown: calories, percentage, and the weight for each exercise that has one saved.
+  function measures() {
+    const u = unit(), out = {
+      calories: { name: 'Calories burned', unit: 'calories', mode: 'sum', weekly: 'total each week', list: S.log.map(l => ({ on: l.on, value: burned(l) })) },
+      percent: { name: 'Workout completed', unit: '%', mode: 'average', weekly: 'average each week', max: 100, list: S.log.map(l => ({ on: l.on, value: pct(l) })) } };
+    S.log.forEach(l => l.items.forEach(i => {
+      const w = Number(i.weight);
+      if (!(w > 0) || !(i.done > 0)) return;
+      const m = out['w:' + i.id] = out['w:' + i.id] || { name: i.name, weight: true, unit: u, mode: 'max', weekly: 'heaviest each week', line: true, list: [] };
+      m.list.push({ on: l.on, value: convert(w, i.unit, u) });
+    }));
+    return out;
+  }
+  function graph() {
+    const all = measures(), box = $('#graph');
+    if (!all[shown]) shown = 'calories';
+    const opt = (v, t, on) => `<option value="${esc(v)}" ${v === on ? 'selected' : ''}>${esc(t)}</option>`, lifts = Object.keys(all).filter(k => all[k].weight);
+    $('#show').innerHTML = opt('calories', all.calories.name, shown) + opt('percent', all.percent.name, shown) + (lifts.length ? `<optgroup label="Weight used">${lifts.map(k => opt(k, all[k].name, shown)).join('')}</optgroup>` : '');
+    $('#span').innerHTML = opt('workouts', 'Last 10 workouts', span) + opt('weeks', 'Last 12 weeks', span);
+    let m, points, sel, o;
+    const value = v => v === null ? 'No workout' : v.toLocaleString('en') + (m.unit === '%' ? '%' : ' ' + m.unit);
+    const draw = () => {
+      if (!points.some(p => p.value !== null)) { box.innerHTML = ''; $('#read').textContent = 'Nothing saved for this time.'; return; }
+      const v = n => `var(--${n})`;
+      o = { w: Math.round(box.clientWidth), h: 240, size: 13, line: m.line, max: m.max, sel, dim: true, c: { mark: v('chart'), dim: v('chart-dim'), ink: v('ink'), soft: v('soft'), line: v('line'), bg: v('bg') } };
+      box.innerHTML = FitGraph.svg(points, o);
+      $('#read').innerHTML = `<b>${esc(value(points[sel].value))}</b> <span class="soft">${span === 'weeks' ? 'week of ' : ''}${esc(points[sel].label)}</span>`;
+    };
+    const load = () => {
+      m = all[shown]; points = span === 'weeks' ? FitGraph.weeks(m.list, m.mode) : FitGraph.lastWorkouts(m.list);
+      sel = points.map(p => p.value !== null).lastIndexOf(true);
+      $('#rows').innerHTML = points.slice().reverse().map(p => `<li><span>${span === 'weeks' ? 'Week of ' : ''}${esc(p.label)}</span><span>${esc(value(p.value))}</span></li>`).join('');
+      $('#png').disabled = sel < 0; if ($('#share')) $('#share').disabled = sel < 0;
+      draw();
+    };
+    const choose = n => { if (sel >= 0 && points[n] && n !== sel) { sel = n; draw(); } };
+    box.onclick = box.onpointermove = e => { if (sel >= 0 && (e.type === 'click' || e.pointerType === 'mouse')) choose(FitGraph.at(points, o, e.clientX - box.getBoundingClientRect().left)); };
+    box.onkeydown = e => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (by) { e.preventDefault(); choose(sel + by); } };
+    $('#show').onchange = e => { shown = e.target.value; load(); };
+    $('#span').onchange = e => { span = e.target.value; load(); };
+    const picture = async () => {
+      const total = S.log.reduce((n, l) => n + burned(l), 0), one = S.log.length === 1;
+      const text = FitGraph.poster(points, { ...o, sel: points.map(p => p.value !== null).lastIndexOf(true) }, { title: m.name + (m.weight ? ` (${m.unit})` : m.unit === '%' ? ' (%)' : ''),
+        sub: span === 'weeks' ? `Last 12 weeks, ${m.weekly}` : 'Last 10 workouts',
+        foot: `${S.log.length} ${one ? 'workout' : 'workouts'} so far, ${cal(total)} burned (estimate)` });
+      const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text); await img.decode();
+      const cv = document.createElement('canvas'); cv.width = cv.height = 1080; cv.getContext('2d').drawImage(img, 0, 0);
+      const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+      if (!blob) throw new Error('no picture');
+      return new File([blob], `fitplan-progress-${ymd(new Date())}.png`, { type: 'image/png' });
+    };
+    const failed = e => { if (e.name !== 'AbortError') toast('Your phone could not make the picture. Please try again.'); };
+    $('#png').onclick = () => picture().then(f => file(f.name, f, f.type)).catch(failed);
+    if ($('#share')) $('#share').onclick = () => picture().then(f => navigator.share({ files: [f] })).catch(failed);
+    redraw = draw; load();
+  }
+  addEventListener('resize', () => { if ($('#graph') && redraw) redraw(); });
+  const canShare = () => { try { return navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] }); } catch (e) { return false; } };
+
   function records() {
-    app.innerHTML = `<header class="hero"><div class="in"><h1>Your records</h1><p>${S.log.length === 1 ? '1 workout saved' : S.log.length + ' workouts saved'}</p></div></header><div class="in">${S.log.length ? S.log.slice().reverse().map(l =>
-      `<h2>${pct(l)}% complete</h2><p class="soft">${nice(l.on)}, ${esc(l.name)}</p><ul class="list">${l.items.filter(i => i.kind !== 'time' || i.done).map(i => `<li><span>${esc(i.name)}</span><span>${i.kind === 'time' ? 'Done' : `${Number(i.done) || 0} of ${Number(i.sets)} sets${i.weight ? `, ${esc(i.weight)} ${esc(i.unit)}` : ''}`}</span></li>`).join('')}</ul>`).join('')
-      : '<h2>Nothing here yet</h2><p>When you finish a workout, it is saved here with the weights you used.</p>'}</div>`;
+    const now = new Date(), week = burnedSince(ymd(plus(now, -((now.getDay() + 6) % 7))));
+    app.innerHTML = `<header class="hero"><div class="in"><h1>Your records</h1><p>${S.log.length === 1 ? '1 workout saved' : S.log.length + ' workouts saved'}</p>${S.log.length ? `<p>This week: ${cal(week)} burned</p>` : ''}</div></header><div class="in">${S.log.length ? `<h2>Your progress</h2>
+      <div class="row picks"><label class="f">Show<select id="show"></select></label><label class="f">Time<select id="span"></select></label></div>
+      <p id="read" role="status"></p><div id="graph" tabindex="0" role="group" aria-label="Progress graph. Use the left and right arrow keys to read each value."></div>
+      <details><summary>See the numbers</summary><ul class="list" id="rows"></ul></details>
+      <div class="row">${canShare() ? '<button class="main" id="share">Share graph</button>' : ''}<button id="png" ${canShare() ? '' : 'class="main"'}>Save graph as picture</button></div>
+      <p class="soft small">Calories are estimates from your body weight and the sets you completed. The real number can be quite different.</p><h2>All workouts</h2>` : ''}${S.log.length ? S.log.slice().reverse().map(l =>
+      `<h3 class="day">${pct(l)}% complete, ${cal(burned(l))}</h3><p class="soft">${nice(l.on)}, ${esc(l.name)}</p><ul class="list">${l.items.filter(i => i.kind !== 'time' || i.done).map(i => `<li><span>${esc(i.name)}</span><span>${i.kind === 'time' ? 'Done' : `${Number(i.done) || 0} of ${Number(i.sets)} sets${i.weight ? `, ${esc(i.weight)} ${esc(i.unit)}` : ''}`}</span></li>`).join('')}</ul>`).join('')
+      : '<h2>Nothing here yet</h2><p>When you finish a workout, it is saved here with the weights you used, your calories and a graph.</p>'}</div>`;
+    if (S.log.length) graph();
   }
   function me() {
     const p = S.profile, a = S.answers, imp = p.units === 'imperial', inch = Math.round(p.cm / 2.54);
