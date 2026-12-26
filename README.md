@@ -5,6 +5,7 @@ A free workout app for the phone. It asks a few questions, then makes a weekly p
 What people enter stays on their own phone. For adults 18 and over. Not medical advice.
 
 - `plan.js`: the exercises and the rules that build a plan
+- `pics.js`: the small picture for each exercise
 - `app.js`: the screens
 - `style.css`: the look
 - `sw.js`: lets the app open without internet

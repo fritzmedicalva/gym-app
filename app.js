@@ -57,7 +57,7 @@
 
   const dose = i => i.kind === 'time' ? Math.round(i.seconds / 60) + ' minutes' : `${i.sets} sets of ${i.reps}${i.perSide ? ' each side' : ''}`;
   const doseHtml = i => esc(dose(i));
-  const listHtml = items => `<ul class="list">${items.map(i => `<li><span>${esc(i.name)}</span><span>${doseHtml(i)}</span></li>`).join('')}</ul>`;
+  const listHtml = items => `<ul class="list">${items.map(i => `<li>${FitPics.pic(i)}<span>${esc(i.name)}</span><span>${doseHtml(i)}</span></li>`).join('')}</ul>`;
 
   // A dumbbell that fills up as the workout is completed.
   function bell(p) {
@@ -179,7 +179,7 @@
     const a = S.active;
     if (!a) return go('today');
     app.innerHTML = `<header class="hero"><div class="in"><h1>${esc(a.name)}</h1>${bell(pct(a))}<div class="pct" role="status"><span class="num" id="pct"></span><span>of today's workout done</span></div></div></header>
-      <div class="in">${a.items.map((i, x) => `<section class="ex" data-x="${x}"><div class="top"><h3>${esc(i.name)}</h3><span class="tick"></span></div><p>${doseHtml(i)}${i.rest ? `, rest ${i.rest} seconds` : ''}</p>
+      <div class="in">${a.items.map((i, x) => `<section class="ex" data-x="${x}"><div class="head-row">${FitPics.pic(i)}<div><div class="top"><h3>${esc(i.name)}</h3><span class="tick"></span></div><p>${doseHtml(i)}${i.rest ? `, rest ${i.rest} seconds` : ''}</p></div></div>
         <details><summary>How to do it</summary><p>${esc(i.how)}</p></details>
         ${i.weighted ? `<label class="kg"><input type="number" inputmode="decimal" min="0" max="999" step="0.5" id="w${x}" value="${esc(i.weight)}"> ${esc(i.unit)}${i.last ? `<span class="soft small">Last time: ${esc(i.last)} ${esc(i.unit)}</span>` : '<span class="soft small">Weight you used</span>'}</label>` : ''}
         ${i.kind === 'time' ? '' : `<div class="sets">${Array.from({ length: i.sets }, (_, s) => `<button data-set="${s + 1}">Set ${s + 1}</button>`).join('')}</div>`}

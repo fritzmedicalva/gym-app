@@ -27,4 +27,7 @@ assert.deepEqual(plan.map(d => d.items.map(i => i.name)), [
   ['Warm-up', 'Bulgarian split squat', 'Seated shoulder press', 'Dumbbell pullover', 'Hip thrust on bench', 'Biceps curl', 'Brisk walk'],
   ['Warm-up', 'Reverse lunge', 'Push-up', 'Two-arm bent-over row', 'Romanian deadlift', 'Lateral raise', 'Brisk walk'],
 ]);
+const { pic } = require('../pics.js');
+for (const x of [...EXERCISES, { id: 'warm-up' }, { id: 'cardio' }]) assert(pic(x).startsWith('<svg') && !/NaN|undefined/.test(pic(x)), 'no picture: ' + x.id);
+assert.equal(pic({ id: 'constructor' }), '');
 console.log('OK:', n, 'workouts checked,', over, 'slightly over time');

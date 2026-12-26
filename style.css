@@ -60,3 +60,16 @@ details p{margin-top:0}
 .bell .fill{transition:width .3s}
 @media(max-width:380px){#timer button{padding:8px 9px;font-size:15px}#timer .num{font-size:34px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.pic{--near:light-dark(#3a3033,#efe6e7);--far:light-dark(#a3979a,#85797c);--kit:light-dark(#c3b7b9,#5d5255);display:block;flex:none;width:56px;height:56px;background:var(--panel);border-radius:10px}
+.pic *{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pic .leg{stroke:var(--near);stroke-width:7.5}.pic .arm{stroke:var(--near);stroke-width:5.5}
+.pic .torso{stroke:var(--near);stroke-width:12}.pic .trunk{stroke:var(--near);fill:var(--near);stroke-width:7}
+.pic .head{fill:var(--near);stroke:var(--panel);stroke-width:1.5}
+.pic .far{stroke:var(--far)}.pic .leg.halo{stroke:var(--panel);stroke-width:10}.pic .arm.halo{stroke:var(--panel);stroke-width:8.5}
+.pic .ground{stroke:var(--kit);stroke-width:1.5}.pic .thin{stroke:var(--kit);stroke-width:2.5}.pic .kit{stroke:var(--kit);stroke-width:4.5}.pic .block{fill:var(--kit)}
+.pic .halo2{fill:var(--pic-red);stroke:var(--panel);stroke-width:1.5}.pic .bar{fill:var(--panel)}
+.pic .grip{stroke:var(--pic-red);stroke-width:3}.pic .plate{stroke:var(--pic-red);stroke-width:5}
+.pic{--pic-red:light-dark(#c4161c,#ff5a5f)}.pic .arrow{stroke:light-dark(#1d4fa3,#9cc0ff);stroke-width:3}
+.list li:has(.pic){display:grid;grid-template-columns:64px 1fr;gap:0 14px;padding:10px 0}.list .pic{width:64px;height:64px;grid-row:1/3}
+.list .pic+span{align-self:end;font-weight:600}.list .pic~span:last-child{text-align:left}
+.ex .head-row{display:flex;gap:14px;align-items:center}.ex .head-row>div{flex:1}.ex .pic{width:96px;height:96px}
